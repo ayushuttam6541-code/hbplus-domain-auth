@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "HBPlus Portal",
+    "slug": "hbplus-domain-auth",
+    "scheme": "hbplusportal",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "web": { "bundler": "metro" },
+    "ios": { "bundleIdentifier": "fit.hbplus.portal" },
+    "android": { "package": "fit.hbplus.portal" }
+  }
+}

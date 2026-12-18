@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAllowedUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches('(?i).*@hbplus[.]fit$');
+    }
+
+    function isAdmin() {
+      return isAllowedUser()
+        && (
+          request.auth.token.role == 'admin'
+          || (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+          )
+        );
+    }
+
+    match /users/{userId} {
+      // Users can read their own profile; Admins can read the team directory.
+      allow read: if isAllowedUser() && (request.auth.uid == userId || isAdmin());
+
+      // New users can only create their own profile with role 'user' (unless promoted via custom claim).
+      allow create: if isAllowedUser()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && (
+          request.resource.data.role == 'user'
+          || request.auth.token.role == 'admin'
+        );
+
+      // Users can update their own metadata without changing role/email/uid; Admins can update roles.
+      allow update: if isAllowedUser()
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && (
+          (
+            request.auth.uid == userId
+            && request.resource.data.role == resource.data.role
+          )
+          || (
+            isAdmin()
+            && request.resource.data.role in ['admin', 'user']
+          )
+        );
+    }
+
+    // Deny all other collections by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
